@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rock & Roll Digboi | QR Menu & Live Restaurant OS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090A0E;
+      --bg-card: #12151C;
+      --gold-light: #F5E6AD;
+      --gold-mid: #D4AF37;
+      --gold-dark: #AA820A;
+    }
+    body {
+      background-color: var(--bg-dark);
+      color: #F3F4F6;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-display { font-family: 'Playfair Display', serif; }
+    .gold-text {
+      background: linear-gradient(135deg, #F5E6AD 0%, #D4AF37 55%, #AA820A 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .gold-btn {
+      background: linear-gradient(135deg, #E5C158 0%, #C59B27 100%);
+      color: #090A0E;
+      font-weight: 700;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .gold-btn:hover { opacity: 0.94; transform: translateY(-1px); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      #qr-print-area { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 14px !important; }
+      .qr-card { border: 1.5px solid #000 !important; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="no-print sticky top-0 z-40 bg-[#090A0E]/95 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F5E6AD] to-[#AA820A] flex items-center justify-center text-black font-display font-bold text-lg shadow-lg">
+          R&amp;R
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-lg sm:text-xl font-bold gold-text leading-tight">Rock &amp; Roll Digboi</h1>
+            <span id="live-sync-pill" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
+              ● Live Sync
+            </span>
+          </div>
+          <p class="text-[11px] text-gray-400">315, National Highway, Purnima Nagar, Digboi • 093450 61659</p>
+        </div>
+      </div>
+
+      <!-- Role Switcher (Hidden when scanned via ?mode=qr) -->
+      <div id="role-nav-bar" class="flex items-center gap-1.5 bg-[#12151C] p-1 rounded-xl border border-white/10">
+        <button onclick="switchRole('customer')" id="nav-customer" class="role-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          🍽️ Customer
+        </button>
+        <button onclick="requestRoleAccess('staff')" id="nav-staff" class="role-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition relative">
+          🛎️ Staff POS
+          <span id="staff-badge" class="hidden ml-1 px-1.5 py-0.2 bg-amber-500 text-black rounded-full text-[10px] font-bold">0</span>
+        </button>
+        <button onclick="requestRoleAccess('chef')" id="nav-chef" class="role-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition relative">
+          👨‍🍳 Kitchen KDS
+          <span id="chef-badge" class="hidden ml-1 px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[10px] font-bold">0</span>
+        </button>
+        <button onclick="requestRoleAccess('manager')" id="nav-manager" class="role-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition relative">
+          📊 Manager
+          <span id="mgr-badge" class="hidden ml-1 px-1.5 py-0.2 bg-[#D4AF37] text-black rounded-full text-[10px] font-bold">!</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LIVE TOAST BANNER -->
+  <div id="toast-banner" class="no-print fixed bottom-5 right-5 z-50 hidden max-w-sm bg-[#161B26] border border-[#D4AF37] text-white px-4 py-3 rounded-2xl shadow-2xl">
+    <p id="toast-title" class="text-xs font-bold text-[#D4AF37] uppercase tracking-wider"></p>
+    <p id="toast-msg" class="text-xs text-gray-200 mt-0.5"></p>
+  </div>
+
+  <!-- PIN MODAL FOR STAFF / CHEF / MANAGER -->
+  <div id="pin-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#12151C] border border-[#D4AF37]/40 rounded-2xl p-6 w-full max-w-xs text-center shadow-2xl">
+      <p class="text-[11px] uppercase tracking-widest text-[#D4AF37] font-semibold">Protected Workspace</p>
+      <h2 id="pin-modal-title" class="font-display text-xl font-bold text-white mt-1">Enter Staff PIN</h2>
+      <p id="pin-modal-hint" class="text-xs text-gray-400 mt-1">Demo PIN: 1111</p>
+      <input type="password" id="pin-input" maxlength="4" placeholder="••••"
+        onkeydown="if(event.key==='Enter') verifyPin()"
+        class="mt-4 w-full text-center tracking-[0.6em] text-xl font-bold bg-[#090A0E] border border-white/15 rounded-xl py-3 text-white focus:border-[#D4AF37] focus:outline-none" />
+      <p id="pin-error" class="text-xs text-rose-400 mt-2 hidden">Incorrect PIN. Try again.</p>
+      <div class="mt-4 flex gap-2">
+        <button onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 text-xs font-semibold text-gray-300">Cancel</button>
+        <button onclick="verifyPin()" class="flex-1 py-2.5 rounded-xl gold-btn text-xs uppercase tracking-wider">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- ==================== 1. CUSTOMER QR MENU VIEW ==================== -->
+    <section id="view-customer" class="space-y-6">
+      <!-- Table & Wi-Fi Status Bar -->
+      <div class="bg-[#12151C] border border-white/10 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="px-3 py-1 rounded-full bg-[#D4AF37] text-black text-xs font-bold" id="active-table-pill">TABLE 01</span>
+          <div id="table-selector-wrap" class="flex items-center gap-2">
+            <label class="text-xs text-gray-400">Switch Table:</label>
+            <select id="customer-table-select" onchange="changeCustomerTable(this.value)"
+              class="bg-[#090A0E] border border-white/15 rounded-lg px-2.5 py-1 text-xs text-white focus:border-[#D4AF37] focus:outline-none">
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 text-xs text-gray-300">
+          <span>📶 Wi-Fi: <strong id="display-wifi-ssid" class="text-[#F5E6AD]">RockNRoll_Guest</strong></span>
+          <span>🔑 Pass: <strong id="display-wifi-pass" class="text-[#F5E6AD]">digboi315</strong></span>
+        </div>
+      </div>
+
+      <!-- Live Order Tracker for This Table -->
+      <div id="customer-live-tracker" class="hidden bg-[#12151C] border border-[#D4AF37]/40 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Live Table Order Status</h3>
+          <span class="text-[11px] text-gray-400">Updates automatically</span>
+        </div>
+        <div id="customer-orders-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Search & Veg Filter -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input type="text" id="menu-search" oninput="renderCustomerMenu()" placeholder="Search pizza, momo, biryani, noodles, wings..."
+          class="flex-1 bg-[#12151C] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:border-[#D4AF37] focus:outline-none" />
+        <button onclick="toggleVegOnly()" id="veg-filter-btn"
+          class="px-4 py-2.5 rounded-xl bg-[#12151C] border border-white/15 text-xs font-semibold text-gray-300 flex items-center justify-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Pure Veg Only
+        </button>
+      </div>
+
+      <!-- Category Tabs -->
+      <div id="category-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <!-- Menu + Cart Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div id="customer-menu-grid" class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+        <!-- Table Cart -->
+        <div class="bg-[#12151C] border border-[#D4AF37]/30 rounded-2xl p-5 h-fit sticky top-20">
+          <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <div>
+              <h3 class="font-display text-lg font-bold text-white">Your Table Cart</h3>
+              <p class="text-[11px] text-gray-400">Order goes to Staff → Kitchen → Manager</p>
+            </div>
+            <span id="cart-count-pill" class="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#D4AF37] text-xs font-bold">0 items</span>
+          </div>
+
+          <div id="cart-items-list" class="py-4 space-y-3 max-h-72 overflow-y-auto">
+            <p class="text-xs text-gray-500 text-center py-6">Your cart is empty. Tap + Add on any dish.</p>
+          </div>
+
+          <div class="border-t border-white/10 pt-3 space-y-3">
+            <input type="text" id="cart-note" placeholder="Cooking note (e.g. less spicy, extra mayo)..."
+              class="w-full bg-[#090A0E] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:border-[#D4AF37] focus:outline-none" />
+            <div class="flex items-center justify-between text-sm font-bold">
+              <span class="text-gray-300">Estimated Total</span>
+              <span id="cart-total" class="text-[#D4AF37] text-lg">Rs. 0</span>
+            </div>
+            <button onclick="placeCustomerOrder()" class="w-full py-3 rounded-xl gold-btn text-xs uppercase tracking-wider">
+              Place Order to Staff
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. STAFF / WAITER POS VIEW ==================== -->
+    <section id="view-staff" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-[#12151C] border border-white/10 rounded-2xl p-4">
+        <div>
+          <p class="text-[11px] uppercase tracking-widest text-[#D4AF37] font-semibold">Floor &amp; Order Routing Desk</p>
+          <h2 class="font-display text-2xl font-bold text-white">Staff POS — Verify &amp; Send to Kitchen</h2>
+        </div>
+        <div class="text-xs text-gray-400">
+          Workflow: <span class="text-amber-400 font-semibold">1. Receive Customer Order</span> → <span class="text-sky-400 font-semibold">2. Send to Kitchen</span> → <span class="text-emerald-400 font-semibold">3. Serve</span>
+        </div>
+      </div>
+
+      <!-- Incoming QR Orders Awaiting Staff Approval -->
+      <div class="bg-[#12151C] border border-amber-500/40 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">1. Incoming Customer Orders (Awaiting Staff Approval)</h3>
+          <span id="pending-staff-count" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">0 Pending</span>
+        </div>
+        <div id="staff-pending-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Active Kitchen & Ready Orders -->
+      <div class="bg-[#12151C] border border-white/10 rounded-2xl p-5">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400 mb-4">2. Sent to Kitchen &amp; Ready for Table Service</h3>
+        <div id="staff-active-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 15-Table Live Floor Map -->
+      <div class="bg-[#12151C] border border-white/10 rounded-2xl p-5">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-[#D4AF37] mb-4">3. Live 15-Table Status &amp; Settlement</h3>
+        <div id="staff-tables-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. CHEF KITCHEN DISPLAY (KDS) ==================== -->
+    <section id="view-chef" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-[#12151C] border border-white/10 rounded-2xl p-4">
+        <div>
+          <p class="text-[11px] uppercase tracking-widest text-rose-400 font-semibold">Kitchen Order Tickets (KOT)</p>
+          <h2 class="font-display text-2xl font-bold text-white">Chef KDS — Staff-Approved Tickets Only</h2>
+        </div>
+        <p class="text-xs text-gray-400">Every status click notifies Staff &amp; Manager instantly</p>
+      </div>
+
+      <!-- Active KOT Tickets -->
+      <div id="chef-tickets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- Quick Stock Availability Control -->
+      <div class="bg-[#12151C] border border-white/10 rounded-2xl p-5">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-[#D4AF37] mb-3">Kitchen 86 / Stock Toggle (Notifies Manager)</h3>
+        <div id="chef-stock-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. MANAGER SUITE & LIVE AUDIT FEED ==================== -->
+    <section id="view-manager" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-[#12151C] border border-[#D4AF37]/30 rounded-2xl p-4">
+        <div>
+          <p class="text-[11px] uppercase tracking-widest text-[#D4AF37] font-semibold">Central Command &amp; Live Audit</p>
+          <h2 class="font-display text-2xl font-bold gold-text">Manager Suite — Every Update in Real Time</h2>
+        </div>
+        <button onclick="window.print()" class="gold-btn px-4 py-2 rounded-xl text-xs uppercase tracking-wider">
+          🖨️ Print All 15 Table QRs
+        </button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-[#12151C] border border-white/10 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Total Order Value</p>
+          <p id="mgr-revenue" class="text-2xl font-bold text-[#D4AF37] mt-1">Rs. 0</p>
+        </div>
+        <div class="bg-[#12151C] border border-white/10 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Total Orders Today</p>
+          <p id="mgr-total-orders" class="text-2xl font-bold text-white mt-1">0</p>
+        </div>
+        <div class="bg-[#12151C] border border-white/10 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Awaiting Staff / In Kitchen</p>
+          <p id="mgr-active-pipeline" class="text-2xl font-bold text-amber-400 mt-1">0 / 0</p>
+        </div>
+        <div class="bg-[#12151C] border border-white/10 rounded-2xl p-4">
+          <p class="text-xs text-gray-400">Logged System Events</p>
+          <p id="mgr-event-count" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- LIVE MANAGER ACTIVITY FEED (EVERY UPDATE GOES HERE) -->
+      <div class="bg-[#12151C] border border-[#D4AF37]/40 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-[#D4AF37]">Live Manager Notification &amp; Update Stream</h3>
+            <p class="text-xs text-gray-400">Captures every Customer order, Staff dispatch, Kitchen status change, Stock toggle, and Bill settlement.</p>
+          </div>
+          <button onclick="clearManagerLogs()" class="text-xs text-gray-400 hover:text-white underline">Clear Log</button>
+        </div>
+        <div id="manager-live-feed" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- All Orders Master Table -->
+      <div class="bg-[#12151C] border border-white/10 rounded-2xl p-5 overflow-x-auto">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-white mb-3">Master Order Pipeline</h3>
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-white/10 text-gray-400 uppercase">
+            <tr>
+              <th class="py-2 pr-3">Order ID</th>
+              <th class="py-2 pr-3">Table</th>
+              <th class="py-2 pr-3">Items</th>
+              <th class="py-2 pr-3">Total</th>
+              <th class="py-2 pr-3">Current Stage</th>
+              <th class="py-2">Last Updated</th>
+            </tr>
+          </thead>
+          <tbody id="manager-orders-table" class="divide-y divide-white/5"></tbody>
+        </table>
+      </div>
+
+      <!-- Wi-Fi Settings & Add Menu Item -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-[#12151C] border border-white/10 rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-[#D4AF37]">Add New Menu Dish</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="new-item-name" placeholder="Dish Name" class="bg-[#090A0E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+            <input type="number" id="new-item-price" placeholder="Price (Rs.)" class="bg-[#090A0E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+            <select id="new-item-cat" class="bg-[#090A0E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white"></select>
+            <select id="new-item-veg" class="bg-[#090A0E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="true">Veg</option>
+              <option value="false">Non-Veg</option>
+            </select>
+          </div>
+          <input type="text" id="new-item-desc" placeholder="Short description" class="w-full bg-[#090A0E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+          <button onclick="addMenuItem()" class="gold-btn px-4 py-2 rounded-xl text-xs uppercase tracking-wider">Add to Live Menu</button>
+        </div>
+
+        <div class="bg-[#12151C] border border-white/10 rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-[#D4AF37]">Guest Wi-Fi Credentials</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="wifi-ssid-input" value="RockNRoll_Guest" class="bg-[#090A0E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+            <input type="text" id="wifi-pass-input" value="digboi315" class="bg-[#090A0E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+          </div>
+          <button onclick="updateWifiSettings()" class="gold-btn px-4 py-2 rounded-xl text-xs uppercase tracking-wider">Update Wi-Fi &amp; Notify</button>
+        </div>
+      </div>
+
+      <!-- Printable All-15 Table QR Sheet -->
+      <div class="bg-[#12151C] border border-white/10 rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-[#D4AF37]">All 15 Table QR Codes (Table 01 – Table 15)</h3>
+          <input type="text" id="qr-base-url" oninput="renderAllTableQRs()" class="bg-[#090A0E] border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white w-64" />
+        </div>
+        <div id="qr-print-area" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== MENU DATA ====================
+    const DEFAULT_MENU = [
+      { id: 1, name: "Chilli Chicken Pizza", cat: "Special Pizza", price: 350, veg: false, desc: "Mozzarella, chilli chicken boneless pieces, onion, bell pepper." },
+      { id: 2, name: "Peri Peri Chicken Pizza", cat: "Special Pizza", price: 380, veg: false, desc: "Hot peri peri sauce with tender chicken and creamy mozzarella." },
+      { id: 3, name: "BBQ Chicken Pizza", cat: "Special Pizza", price: 369, veg: false, desc: "Diced chicken, spicy BBQ sauce, pepper, onion, and cilantro." },
+      { id: 4, name: "Special Mutton Pizza", cat: "Special Pizza", price: 490, veg: false, desc: "Slow-spiced tender mutton layered with rich mozzarella." },
+      { id: 5, name: "Margherita Pizza", cat: "Special Pizza", price: 290, veg: true, desc: "Classic tomato sauce, mozzarella cheese, and fresh tomatoes." },
+      { id: 6, name: "Paneer Pizza", cat: "Special Pizza", price: 350, veg: true, desc: "Soft paneer cubes, fresh veggies, pizza sauce, and melted cheese." },
+      { id: 7, name: "Alfredo Veg Penne Pasta", cat: "Italian Pasta", price: 299, veg: true, desc: "Creamy white cheese sauce penne with garden vegetables." },
+      { id: 8, name: "Alfredo Chicken Penne Pasta", cat: "Italian Pasta", price: 320, veg: false, desc: "Rich parmesan Alfredo penne loaded with seasoned chicken." },
+      { id: 9, name: "Masala Mafia Chicken Pasta", cat: "Italian Pasta", price: 350, veg: false, desc: "House signature fusion spiced creamy chicken pasta." },
+      { id: 10, name: "Rock & Roll Special Chicken Biryani", cat: "Biryani & Salads", price: 280, veg: false, desc: "Slow-cooked spiced chicken with aromatic fine basmati rice." },
+      { id: 11, name: "Rock & Roll Special Mutton Biryani", cat: "Biryani & Salads", price: 340, veg: false, desc: "Aromatic mutton biryani slow-cooked with ginger, garlic & spices." },
+      { id: 12, name: "Chilli Paneer Gravy", cat: "Gravy", price: 280, veg: true, desc: "Cottage cheese cubes cooked with peppers and spicy chilli gravy." },
+      { id: 13, name: "Chilli Chicken Gravy (Boneless)", cat: "Gravy", price: 380, veg: false, desc: "Spicy Indo-Chinese boneless chilli chicken gravy." },
+      { id: 14, name: "Veg Schezwan Fried Rice", cat: "Rice & Noodles", price: 190, veg: true, desc: "Wok-tossed spicy Schezwan vegetable fried rice." },
+      { id: 15, name: "Rock & Roll Special Mixed Noodles", cat: "Rice & Noodles", price: 270, veg: false, desc: "House special wok-tossed noodles with signature toppings." },
+      { id: 16, name: "Honey Chilli Potato", cat: "Easy Bites", price: 260, veg: true, desc: "Crispy potato strips glazed in honey, chilli, and sesame." },
+      { id: 17, name: "Chicken Club Sandwich", cat: "Easy Bites", price: 260, veg: false, desc: "Triple-layered toasted club sandwich with seasoned chicken." },
+      { id: 18, name: "BBQ Momo (5 Pcs)", cat: "Exotic Momo", price: 199, veg: false, desc: "Chicken & veggie momos tossed in smoky barbeque sauce." },
+      { id: 19, name: "Honey Chilli Momo (5 Pcs)", cat: "Exotic Momo", price: 230, veg: false, desc: "Tossed in sizzling butter, caramelized garlic, and honey." },
+      { id: 20, name: "Afghani Momo (6 Pcs)", cat: "Exotic Momo", price: 260, veg: false, desc: "Rich parmesan cheese and creamy white sauce momos." },
+      { id: 21, name: "Drums of Heaven (With Bone)", cat: "Starters & Snacks", price: 280, veg: false, desc: "Crispy spiced chicken lollipops tossed in house sauce." },
+      { id: 22, name: "Chilli Paneer Dry", cat: "Starters & Snacks", price: 330, veg: true, desc: "Crispy paneer cubes wok-tossed with chillies and peppers." },
+      { id: 23, name: "Chicken Manchow Soup", cat: "Tea, Coffee & Soups", price: 160, veg: false, desc: "Classic spicy Indo-Chinese chicken soup with crispy noodles." },
+      { id: 24, name: "Hot Coffee", cat: "Tea, Coffee & Soups", price: 60, veg: true, desc: "Freshly brewed hot milk coffee." },
+      { id: 25, name: "BBQ Wings", cat: "Rolls, Wings & Burgers", price: 280, veg: false, desc: "Juicy chicken wings glazed in smoky barbeque sauce." },
+      { id: 26, name: "Zinger Chicken Burger", cat: "Rolls, Wings & Burgers", price: 260, veg: false, desc: "Crispy crunchy Zinger chicken fillet burger." }
+    ];
+
+    const STORAGE_KEY = "rr_digboi_os_v2";
+    const ROLE_PINS = { staff: "1111", chef: "2222", manager: "3333" };
+
+    let state = loadState();
+    let currentRole = "customer";
+    let pendingTargetRole = null;
+    let selectedTable = "01";
+    let selectedCategory = "All";
+    let vegOnly = false;
+    let cart = [];
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try { return JSON.parse(saved); } catch (e) {}
+      }
+      return {
+        menu: DEFAULT_MENU,
+        soldOutIds: [],
+        orders: [], // status: 'PENDING_STAFF' -> 'SENT_TO_KITCHEN' -> 'COOKING' -> 'READY' -> 'SERVED' -> 'SETTLED'
+        logs: [],
+        wifi: { ssid: "RockNRoll_Guest", pass: "digboi315" }
+      };
+    }
+
+    function saveState(notifyMsg = null) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (notifyMsg) showToast(notifyMsg.title, notifyMsg.body);
+      renderAll();
+    }
+
+    function logManagerUpdate(actor, stage, table, summary) {
+      const entry = {
+        id: "EVT-" + Math.floor(1000 + Math.random() * 9000),
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        actor,
+        stage,
+        table,
+        summary
+      };
+      state.logs.unshift(entry);
+      if (state.logs.length > 80) state.logs.pop();
+    }
+
+    // ==================== CROSS-TAB LIVE SYNC ====================
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        state = JSON.parse(e.newValue);
+        const latestLog = state.logs[0];
+        if (latestLog && (currentRole === "manager" || currentRole === "staff" || currentRole === "chef")) {
+          showToast(`Update • Table ${latestLog.table}`, `${latestLog.stage}: ${latestLog.summary}`);
+        }
+        renderAll();
+      }
+    });
+
+    function showToast(title, body) {
+      const el = document.getElementById("toast-banner");
+      document.getElementById("toast-title").textContent = title;
+      document.getElementById("toast-msg").textContent = body;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 4200);
+    }
+
+    // ==================== ROLE & PIN HANDLING ====================
+    function requestRoleAccess(role) {
+      if (role === "customer") return switchRole("customer");
+      pendingTargetRole = role;
+      document.getElementById("pin-modal-title").textContent = `Enter ${role.toUpperCase()} PIN`;
+      document.getElementById("pin-modal-hint").textContent = `Access PIN: ${ROLE_PINS[role]}`;
+      document.getElementById("pin-input").value = "";
+      document.getElementById("pin-error").classList.add("hidden");
+      document.getElementById("pin-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("pin-input").focus(), 50);
+    }
+
+    function closePinModal() {
+      document.getElementById("pin-modal").classList.add("hidden");
+      pendingTargetRole = null;
+    }
+
+    function verifyPin() {
+      const entered = document.getElementById("pin-input").value.trim();
+      if (pendingTargetRole && entered === ROLE_PINS[pendingTargetRole]) {
+        const target = pendingTargetRole;
+        closePinModal();
+        switchRole(target);
+      } else {
+        document.getElementById("pin-error").classList.remove("hidden");
+      }
+    }
+
+    function switchRole(role) {
+      currentRole = role;
+      ["customer", "staff", "chef", "manager"].forEach((r) => {
+        document.getElementById(`view-${r}`).classList.toggle("hidden", r !== role);
+        const tab = document.getElementById(`nav-${r}`);
+        if (tab) {
+          tab.className = r === role
+            ? "role-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-[#D4AF37] text-black transition relative"
+            : "role-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-300 hover:text-white transition relative";
+        }
+      });
+      renderAll();
+    }
+
+    // ==================== CUSTOMER ACTIONS ====================
+    function initTableDropdowns() {
+      const sel = document.getElementById("customer-table-select");
+      sel.innerHTML = Array.from({ length: 15 }, (_, i) => {
+        const num = String(i + 1).padStart(2, "0");
+        return `<option value="${num}">Table ${num}</option>`;
+      }).join("");
+      sel.value = selectedTable;
+    }
+
+    function changeCustomerTable(val) {
+      selectedTable = val;
+      document.getElementById("active-table-pill").textContent = `TABLE ${selectedTable}`;
+      renderCustomerOrders();
+    }
+
+    function toggleVegOnly() {
+      vegOnly = !vegOnly;
+      const btn = document.getElementById("veg-filter-btn");
+      btn.className = vegOnly
+        ? "px-4 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500 text-xs font-bold text-emerald-300 flex items-center justify-center gap-2"
+        : "px-4 py-2.5 rounded-xl bg-[#12151C] border border-white/15 text-xs font-semibold text-gray-300 flex items-center justify-center gap-2";
+      renderCustomerMenu();
+    }
+
+    function addToCart(itemId) {
+      const item = state.menu.find((m) => m.id === itemId);
+      if (!item || state.soldOutIds.includes(itemId)) return;
+      const existing = cart.find((c) => c.id === itemId);
+      if (existing) existing.qty += 1;
+      else cart.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+      renderCart();
+    }
+
+    function updateCartQty(itemId, delta) {
+      const idx = cart.findIndex((c) => c.id === itemId);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function renderCart() {
+      const list = document.getElementById("cart-items-list");
+      const totalItems = cart.reduce((s, c) => s + c.qty, 0);
+      const totalAmt = cart.reduce((s, c) => s + c.price * c.qty, 0);
+      document.getElementById("cart-count-pill").textContent = `${totalItems} item${totalItems === 1 ? "" : "s"}`;
+      document.getElementById("cart-total").textContent = `Rs. ${totalAmt}`;
+
+      if (!cart.length) {
+        list.innerHTML = `<p class="text-xs text-gray-500 text-center py-6">Your cart is empty. Tap + Add on any dish.</p>`;
+        return;
+      }
+
+      list.innerHTML = cart.map((c) => `
+        <div class="flex items-center justify-between bg-[#090A0E] border border-white/10 rounded-xl p-2.5">
+          <div>
+            <p class="text-xs font-semibold text-white">${c.name}</p>
+            <p class="text-[11px] text-[#D4AF37]">Rs. ${c.price * c.qty}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="updateCartQty(${c.id}, -1)" class="w-6 h-6 rounded-lg bg-white/10 text-xs font-bold">-</button>
+            <span class="text-xs font-bold w-4 text-center">${c.qty}</span>
+            <button onclick="updateCartQty(${c.id}, 1)" class="w-6 h-6 rounded-lg bg-[#D4AF37] text-black text-xs font-bold">+</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // STEP 1: CUSTOMER PLACES ORDER -> GOES TO STAFF FIRST (AND UPDATES MANAGER)
+    function placeCustomerOrder() {
+      if (!cart.length) {
+        showToast("Empty Cart", "Please add at least one dish before placing an order.");
+        return;
+      }
+      const note = document.getElementById("cart-note").value.trim();
+      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const orderId = "ORD-" + Math.floor(1000 + Math.random() * 9000);
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      const newOrder = {
+        id: orderId,
+        table: selectedTable,
+        items: JSON.parse(JSON.stringify(cart)),
+        note,
+        total,
+        status: "PENDING_STAFF",
+        createdAt: now,
+        updatedAt: now
+      };
+
+      state.orders.unshift(newOrder);
+      const itemSummary = newOrder.items.map((i) => `${i.qty}x ${i.name}`).join(", ");
+      logManagerUpdate("Customer", "New QR Order → Sent to Staff", selectedTable, `${orderId} (${itemSummary}) • Rs. ${total}`);
+
+      cart = [];
+      document.getElementById("cart-note").value = "";
+      renderCart();
+
+      saveState({
+        title: `Order ${orderId} Sent to Staff`,
+        body: `Table ${selectedTable} order is with Staff for verification & dispatch to Kitchen.`
+      });
+    }
+
+    // ==================== STAFF & KITCHEN WORKFLOW ACTIONS ====================
+    // STEP 2: STAFF APPROVES & SENDS ORDER TO KITCHEN (AND UPDATES MANAGER)
+    function staffSendToKitchen(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.status = "SENT_TO_KITCHEN";
+      ord.updatedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      logManagerUpdate("Staff POS", "Approved & Sent to Kitchen", ord.table, `${ord.id} dispatched to Kitchen KDS`);
+      saveState({
+        title: `Sent to Kitchen • Table ${ord.table}`,
+        body: `${ord.id} is now live on the Chef KDS screen.`
+      });
+    }
+
+    // STEP 3: CHEF UPDATES COOKING / READY (AND UPDATES MANAGER + STAFF)
+    function chefUpdateOrder(orderId, nextStatus) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.status = nextStatus;
+      ord.updatedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      const label = nextStatus === "COOKING" ? "Chef Started Cooking" : "Chef Marked Ready";
+      logManagerUpdate("Chef KDS", label, ord.table, `${ord.id} is now ${nextStatus}`);
+      saveState({
+        title: `${label} • Table ${ord.table}`,
+        body: `${ord.id} updated by Kitchen.`
+      });
+    }
+
+    // STEP 4: STAFF SERVES OR SETTLES TABLE (AND UPDATES MANAGER)
+    function staffMarkServed(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.status = "SERVED";
+      ord.updatedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      logManagerUpdate("Staff POS", "Dish Served to Guest", ord.table, `${ord.id} delivered to Table ${ord.table}`);
+      saveState({
+        title: `Served • Table ${ord.table}`,
+        body: `${ord.id} marked as served.`
+      });
+    }
+
+    function settleTable(tableNum) {
+      const active = state.orders.filter((o) => o.table === tableNum && o.status !== "SETTLED");
+      if (!active.length) return;
+      const sum = active.reduce((s, o) => s + o.total, 0);
+      active.forEach((o) => {
+        o.status = "SETTLED";
+        o.updatedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      });
+      logManagerUpdate("Staff POS", "Table Bill Settled", tableNum, `Cleared ${active.length} order(s) • Rs. ${sum}`);
+      saveState({
+        title: `Table ${tableNum} Settled`,
+        body: `Collected Rs. ${sum}. Manager ledger updated.`
+      });
+    }
+
+    function toggleSoldOut(itemId) {
+      const item = state.menu.find((m) => m.id === itemId);
+      if (!item) return;
+      const idx = state.soldOutIds.indexOf(itemId);
+      let statusText = "";
+      if (idx === -1) {
+        state.soldOutIds.push(itemId);
+        statusText = "Marked SOLD OUT";
+      } else {
+        state.soldOutIds.splice(idx, 1);
+        statusText = "Restored IN STOCK";
+      }
+      logManagerUpdate("Chef KDS", statusText, "--", item.name);
+      saveState({ title: statusText, body: `${item.name} updated across Menu & Manager.` });
+    }
+
+    // ==================== MANAGER ACTIONS ====================
+    function addMenuItem() {
+      const name = document.getElementById("new-item-name").value.trim();
+      const price = Number(document.getElementById("new-item-price").value);
+      const cat = document.getElementById("new-item-cat").value;
+      const veg = document.getElementById("new-item-veg").value === "true";
+      const desc = document.getElementById("new-item-desc").value.trim() || "House specialty preparation.";
+      if (!name || !price) return;
+
+      const newId = Math.max(0, ...state.menu.map((m) => m.id)) + 1;
+      state.menu.push({ id: newId, name, cat, price, veg, desc });
+      logManagerUpdate("Manager", "Added Menu Item", "--", `${name} (Rs. ${price}) in ${cat}`);
+
+      document.getElementById("new-item-name").value = "";
+      document.getElementById("new-item-price").value = "";
+      document.getElementById("new-item-desc").value = "";
+      saveState({ title: "Menu Updated", body: `${name} added to live QR menu.` });
+    }
+
+    function updateWifiSettings() {
+      const ssid = document.getElementById("wifi-ssid-input").value.trim();
+      const pass = document.getElementById("wifi-pass-input").value.trim();
+      if (!ssid) return;
+      state.wifi = { ssid, pass };
+      logManagerUpdate("Manager", "Updated Guest Wi-Fi", "--", `SSID: ${ssid}`);
+      saveState({ title: "Wi-Fi Updated", body: `Guest Wi-Fi set to ${ssid}.` });
+    }
+
+    function clearManagerLogs() {
+      state.logs = [];
+      saveState();
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function statusBadge(status) {
+      const map = {
+        PENDING_STAFF: ["Awaiting Staff", "bg-amber-500/20 text-amber-300 border-amber-500/40"],
+        SENT_TO_KITCHEN: ["Sent to Kitchen", "bg-sky-500/20 text-sky-300 border-sky-500/40"],
+        COOKING: ["Cooking in Kitchen", "bg-orange-500/20 text-orange-300 border-orange-500/40"],
+        READY: ["Ready for Pickup", "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"],
+        SERVED: ["Served at Table", "bg-purple-500/20 text-purple-300 border-purple-500/40"],
+        SETTLED: ["Bill Settled", "bg-gray-500/20 text-gray-400 border-gray-500/30"]
+      };
+      const [label, cls] = map[status] || [status, "bg-white/10 text-white"];
+      return `<span class="text-[10px] px-2 py-0.5 rounded-full border font-bold ${cls}">${label}</span>`;
+    }
+
+    function renderCustomerMenu() {
+      const cats = ["All", ...new Set(state.menu.map((m) => m.cat))];
+      document.getElementById("category-tabs").innerHTML = cats.map((c) => `
+        <button onclick="selectedCategory='${c}'; renderCustomerMenu();"
+          class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+            selectedCategory === c
+              ? "bg-[#D4AF37] text-black border-[#D4AF37]"
+              : "bg-[#12151C] text-gray-300 border-white/10 hover:border-[#D4AF37]/40"
+          }">${c}</button>
+      `).join("");
+
+      const q = document.getElementById("menu-search").value.toLowerCase();
+      const filtered = state.menu.filter((m) => {
+        if (selectedCategory !== "All" && m.cat !== selectedCategory) return false;
+        if (vegOnly && !m.veg) return false;
+        if (q && !m.name.toLowerCase().includes(q) && !m.desc.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("customer-menu-grid").innerHTML = filtered.map((item) => {
+        const isSoldOut = state.soldOutIds.includes(item.id);
+        return `
+          <div class="bg-[#12151C] border border-white/10 rounded-2xl p-4 flex flex-col justify-between ${isSoldOut ? "opacity-50" : ""}">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] uppercase tracking-wider text-gray-400">${item.cat}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded font-bold ${item.veg ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}">
+                  ${item.veg ? "● VEG" : "▲ NON-VEG"}
+                </span>
+              </div>
+              <h4 class="font-bold text-white text-sm mt-1.5">${item.name}</h4>
+              <p class="text-xs text-gray-400 mt-1 line-clamp-2">${item.desc}</p>
+            </div>
+            <div class="flex items-center justify-between mt-4 pt-3 border-t border-white/5">
+              <span class="font-bold text-[#D4AF37] text-sm">Rs. ${item.price}</span>
+              ${
+                isSoldOut
+                  ? `<span class="text-[11px] font-bold text-rose-400 uppercase">Sold Out</span>`
+                  : `<button onclick="addToCart(${item.id})" class="px-3.5 py-1.5 rounded-xl gold-btn text-xs">+ Add</button>`
+              }
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCustomerOrders() {
+      const tableOrders = state.orders.filter((o) => o.table === selectedTable && o.status !== "SETTLED");
+      const wrap = document.getElementById("customer-live-tracker");
+      if (!tableOrders.length) {
+        wrap.classList.add("hidden");
+        return;
+      }
+      wrap.classList.remove("hidden");
+      document.getElementById("customer-orders-list").innerHTML = tableOrders.map((o) => `
+        <div class="bg-[#090A0E] border border-white/10 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold text-white">${o.id}</span>
+            <span class="text-xs text-gray-400 ml-2">${o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            ${statusBadge(o.status)}
+            <span class="text-xs font-bold text-[#D4AF37]">Rs. ${o.total}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderStaffView() {
+      const pending = state.orders.filter((o) => o.status === "PENDING_STAFF");
+      const active = state.orders.filter((o) => ["SENT_TO_KITCHEN", "COOKING", "READY"].includes(o.status));
+
+      document.getElementById("pending-staff-count").textContent = `${pending.length} Pending`;
+      document.getElementById("staff-pending-list").innerHTML = pending.length
+        ? pending.map((o) => `
+            <div class="bg-[#090A0E] border border-amber-500/40 rounded-xl p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#D4AF37] text-black text-xs font-bold">TABLE ${o.table}</span>
+                  <span class="text-[11px] text-gray-400">${o.id} • ${o.createdAt}</span>
+                </div>
+                <ul class="mt-3 space-y-1 text-xs text-gray-200">
+                  ${o.items.map((i) => `<li><strong>${i.qty}×</strong> ${i.name}</li>`).join("")}
+                </ul>
+                ${o.note ? `<p class="mt-2 text-[11px] text-amber-300 bg-amber-500/10 px-2 py-1 rounded">Note: ${o.note}</p>` : ""}
+              </div>
+              <button onclick="staffSendToKitchen('${o.id}')" class="w-full py-2.5 rounded-xl gold-btn text-xs uppercase tracking-wider">
+                Approve &amp; Send to Kitchen →
+              </button>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-gray-500 col-span-full">No new customer orders waiting for staff approval.</p>`;
+
+      document.getElementById("staff-active-list").innerHTML = active.length
+        ? active.map((o) => `
+            <div class="bg-[#090A0E] border border-white/10 rounded-xl p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-white">TABLE ${o.table} • ${o.id}</span>
+                  ${statusBadge(o.status)}
+                </div>
+                <ul class="mt-2.5 space-y-1 text-xs text-gray-300">
+                  ${o.items.map((i) => `<li><strong>${i.qty}×</strong> ${i.name}</li>`).join("")}
+                </ul>
+              </div>
+              ${
+                o.status === "READY"
+                  ? `<button onclick="staffMarkServed('${o.id}')" class="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs uppercase">Mark Served at Table</button>`
+                  : `<p class="text-[11px] text-gray-400 italic">Waiting for Chef KDS update...</p>`
+              }
+            </div>
+          `).join("")
+        : `<p class="text-xs text-gray-500 col-span-full">No orders currently in kitchen queue.</p>`;
+
+      // 15-Table Floor Map
+      document.getElementById("staff-tables-grid").innerHTML = Array.from({ length: 15 }, (_, i) => {
+        const num = String(i + 1).padStart(2, "0");
+        const tOrders = state.orders.filter((o) => o.table === num && o.status !== "SETTLED");
+        const tTotal = tOrders.reduce((s, o) => s + o.total, 0);
+        return `
+          <div class="bg-[#090A0E] border ${tOrders.length ? "border-[#D4AF37]/50" : "border-white/10"} rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Table ${num}</span>
+              <span class="w-2 h-2 rounded-full ${tOrders.length ? "bg-amber-400" : "bg-emerald-500"}"></span>
+            </div>
+            <p class="text-[11px] text-gray-400 mt-1">${tOrders.length ? `${tOrders.length} active • Rs. ${tTotal}` : "Vacant"}</p>
+            ${
+              tOrders.length
+                ? `<button onclick="settleTable('${num}')" class="mt-2 w-full py-1.5 rounded-lg bg-white/10 hover:bg-[#D4AF37] hover:text-black text-[11px] font-semibold transition">Settle Bill</button>`
+                : ""
+            }
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderChefView() {
+      const kots = state.orders.filter((o) => ["SENT_TO_KITCHEN", "COOKING", "READY"].includes(o.status));
+      document.getElementById("chef-tickets-grid").innerHTML = kots.length
+        ? kots.map((o) => `
+            <div class="bg-[#12151C] border ${o.status === "READY" ? "border-emerald-500/40" : "border-rose-500/40"} rounded-2xl p-4 flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-0.5 rounded-full bg-white text-black text-xs font-bold">TABLE ${o.table}</span>
+                  ${statusBadge(o.status)}
+                </div>
+                <p class="text-[11px] text-gray-400 mt-1">Approved by Staff • ${o.id} (${o.updatedAt})</p>
+                <ul class="mt-3 space-y-1.5 text-sm text-white">
+                  ${o.items.map((i) => `<li class="border-b border-white/5 pb-1"><strong>${i.qty}×</strong> ${i.name}</li>`).join("")}
+                </ul>
+                ${o.note ? `<p class="mt-2 text-xs text-amber-300 bg-amber-500/10 p-2 rounded-lg">Chef Note: ${o.note}</p>` : ""}
+              </div>
+              <div class="flex gap-2">
+                ${
+                  o.status === "SENT_TO_KITCHEN"
+                    ? `<button onclick="chefUpdateOrder('${o.id}', 'COOKING')" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-black font-bold text-xs uppercase">Start Cooking</button>`
+                    : ""
+                }
+                ${
+                  o.status !== "READY"
+                    ? `<button onclick="chefUpdateOrder('${o.id}', 'READY')" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-black font-bold text-xs uppercase">Mark Ready</button>`
+                    : `<span class="w-full text-center py-2 text-xs font-bold text-emerald-400">✓ Ready for Staff Pickup</span>`
+                }
+              </div>
+            </div>
+          `).join("")
+        : `<div class="col-span-full bg-[#12151C] border border-white/10 rounded-2xl p-8 text-center text-xs text-gray-400">
+             No active KOTs. Orders appear here once Staff approves and dispatches them.
+           </div>`;
+
+      document.getElementById("chef-stock-list").innerHTML = state.menu.map((m) => {
+        const soldOut = state.soldOutIds.includes(m.id);
+        return `
+          <div class="flex items-center justify-between bg-[#090A0E] border border-white/10 rounded-xl px-3 py-2">
+            <span class="text-xs text-gray-200 truncate pr-2">${m.name}</span>
+            <button onclick="toggleSoldOut(${m.id})" class="px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+              soldOut ? "bg-rose-500/20 text-rose-300 border border-rose-500/40" : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+            }">${soldOut ? "SOLD OUT" : "IN STOCK"}</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderManagerView() {
+      const totalRev = state.orders.reduce((s, o) => s + o.total, 0);
+      const awaitingStaff = state.orders.filter((o) => o.status === "PENDING_STAFF").length;
+      const inKitchen = state.orders.filter((o) => ["SENT_TO_KITCHEN", "COOKING"].includes(o.status)).length;
+
+      document.getElementById("mgr-revenue").textContent = `Rs. ${totalRev}`;
+      document.getElementById("mgr-total-orders").textContent = state.orders.length;
+      document.getElementById("mgr-active-pipeline").textContent = `${awaitingStaff} / ${inKitchen}`;
+      document.getElementById("mgr-event-count").textContent = state.logs.length;
+
+      document.getElementById("manager-live-feed").innerHTML = state.logs.length
+        ? state.logs.map((l) => `
+            <div class="bg-[#090A0E] border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-mono text-gray-500">${l.time}</span>
+                <span class="px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#D4AF37] font-bold text-[10px]">${l.actor}</span>
+                <span class="font-semibold text-white">${l.stage}</span>
+                ${l.table !== "--" ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-300">Table ${l.table}</span>` : ""}
+              </div>
+              <span class="text-gray-400">${l.summary}</span>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-gray-500 py-4 text-center">Every order, staff dispatch, kitchen update, and settlement will appear here live.</p>`;
+
+      document.getElementById("manager-orders-table").innerHTML = state.orders.length
+        ? state.orders.map((o) => `
+            <tr>
+              <td class="py-2.5 pr-3 font-bold text-white">${o.id}</td>
+              <td class="py-2.5 pr-3 text-[#D4AF37] font-semibold">Table ${o.table}</td>
+              <td class="py-2.5 pr-3 text-gray-300">${o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</td>
+              <td class="py-2.5 pr-3 font-bold text-white">Rs. ${o.total}</td>
+              <td class="py-2.5 pr-3">${statusBadge(o.status)}</td>
+              <td class="py-2.5 text-gray-400">${o.updatedAt}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6" class="py-4 text-center text-gray-500">No orders placed yet.</td></tr>`;
+
+      const catSelect = document.getElementById("new-item-cat");
+      const cats = [...new Set(state.menu.map((m) => m.cat))];
+      catSelect.innerHTML = cats.map((c) => `<option value="${c}">${c}</option>`).join("");
+    }
+
+    function renderAllTableQRs() {
+      const input = document.getElementById("qr-base-url");
+      if (!input.value) {
+        const cleanUrl = window.location.href.split("?")[0];
+        input.value = cleanUrl.startsWith("http") ? cleanUrl : "https://rockandrolldigboi.in/menu";
+      }
+      const base = input.value.trim();
+      const joiner = base.includes("?") ? "&" : "?";
+
+      document.getElementById("qr-print-area").innerHTML = Array.from({ length: 15 }, (_, i) => {
+        const num = String(i + 1).padStart(2, "0");
+        const target = `${base}${joiner}table=${num}&mode=qr`;
+        const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(target)}`;
+        return `
+          <div class="qr-card bg-[#090A0E] border border-[#D4AF37]/30 rounded-xl p-3 text-center">
+            <p class="text-[9px] uppercase tracking-widest text-gray-400 font-bold">Rock &amp; Roll Digboi</p>
+            <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-[#D4AF37] text-black text-[11px] font-bold">TABLE ${num}</span>
+            <div class="my-2 bg-white p-1.5 rounded-lg inline-block">
+              <img src="${qrSrc}" alt="Table ${num} QR" class="w-24 h-24 object-contain" />
+            </div>
+            <p class="text-[10px] font-semibold text-[#D4AF37]">Scan to Order</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateNavBadges() {
+      const pendingStaff = state.orders.filter((o) => o.status === "PENDING_STAFF").length;
+      const activeChef = state.orders.filter((o) => ["SENT_TO_KITCHEN", "COOKING"].includes(o.status)).length;
+
+      const sBadge = document.getElementById("staff-badge");
+      sBadge.textContent = pendingStaff;
+      sBadge.classList.toggle("hidden", pendingStaff === 0);
+
+      const cBadge = document.getElementById("chef-badge");
+      cBadge.textContent = activeChef;
+      cBadge.classList.toggle("hidden", activeChef === 0);
+
+      const mBadge = document.getElementById("mgr-badge");
+      mBadge.textContent = state.logs.length;
+      mBadge.classList.toggle("hidden", state.logs.length === 0);
+    }
+
+    function renderAll() {
+      document.getElementById("display-wifi-ssid").textContent = state.wifi.ssid;
+      document.getElementById("display-wifi-pass").textContent = state.wifi.pass;
+      updateNavBadges();
+      renderCustomerMenu();
+      renderCustomerOrders();
+      renderStaffView();
+      renderChefView();
+      renderManagerView();
+      renderAllTableQRs();
+    }
+
+    // ==================== URL PARAMETER BOOTSTRAP ====================
+    (function bootstrap() {
+      const params = new URLSearchParams(window.location.search);
+      const tbl = params.get("table");
+      const mode = params.get("mode");
+
+      if (tbl && /^\d{1,2}$/.test(tbl)) {
+        selectedTable = tbl.padStart(2, "0");
+      }
+      initTableDropdowns();
+      document.getElementById("active-table-pill").textContent = `TABLE ${selectedTable}`;
+
+      if (mode === "qr") {
+        document.getElementById("role-nav-bar").classList.add("hidden");
+        document.getElementById("table-selector-wrap").classList.add("hidden");
+      }
+      switchRole("customer");
+    })();
+  </script>
+</body>
+</html>
